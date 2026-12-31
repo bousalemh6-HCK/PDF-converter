@@ -29,7 +29,8 @@ button[aria-pressed="true"],.go{background:var(--act);color:var(--on)}.go{width:
 <button class="go" id="go" disabled>Convert</button>
 <button class="go" id="save" hidden>Save file</button>
 <div id="status" role="status"></div>
-<<p style="text-align:center;margin-top:32px"><a href="https://www.paypal.com/ncp/payment/BYQGRUJW7G8Y2" target="_blank" rel="noopener noreferrer" style="color:var(--act);font-weight:800">Donate me ❤️</a></p> style="margin-top:40px;text-align:center"><a href="https://www.youtube.com/@techHoussampc" target="_blank" rel="noopener noreferrer" style="color:var(--act);font-weight:800">YouTube: @techHoussampc</a></footer>
+<p style="text-align:center;margin-top:32px"><a href="https://www.paypal.com/ncp/payment/BYQGRUJW7G8Y2" target="_blank" rel="noopener noreferrer" style="color:var(--act);font-weight:800">Enjoying the app? Support my work ❤️</a></p>
+<footer style="margin-top:12px;text-align:center"><a href="https://www.youtube.com/channel/UCsE5nXT1nElmRStqQFHiZUA" target="_blank" rel="noopener noreferrer" style="color:var(--act);font-weight:800">YouTube: @techHoussampc</a></footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
@@ -48,7 +49,7 @@ const ext=f=>f.name.split(".").pop().toLowerCase().replace("jpeg","jpg");
 function pick(f){
   if(!f)return;
   const e=ext(f);
-  const list={pdf:["png","jpg","docx"],docx:["pdf"],png:["pdf","jpg","webp","docx"],jpg:["pdf","png","webp","docx"],webp:["pdf","png","jpg","docx"]}[e];
+  const list={pdf:["png","jpg","docx"],docx:["pdf"],png:["pdf","jpg","webp","docx"],jpg:["pdf","jpg","png","webp","docx"],webp:["pdf","png","jpg","docx"]}[e];
   $("formats").textContent="";$("save").hidden=true;$("go").disabled=!list;
   if(!list){say("This type isn’t supported. Use PDF, DOCX, PNG, JPG or WEBP.");return}
   file=f;$("name").textContent=f.name;say("");
@@ -145,6 +146,208 @@ $("save").onclick=async()=>{
   const a=document.createElement("a");a.href=URL.createObjectURL(result.data);a.download=result.filename;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 };
+</script>
+<script>
+(()=>{
+  document.querySelector("input[capture]")?.closest("label").remove();
+  const css="display:block;width:100%;margin-top:12px;padding:12px;border:2px solid var(--act);border-radius:10px;text-align:center;cursor:pointer";
+  for(const [text,cam] of [["📷 Scan with camera (phone only)",true],["🖼️ Select existing photo",false]]){
+    const l=document.createElement("label"),i=document.createElement("input");
+    l.style.cssText=css;l.textContent=text;i.type="file";i.accept="image/*";if(cam)i.setAttribute("capture","environment");
+    i.onchange=()=>{if(i.files[0])scan(i.files[0]);i.value=""};
+    l.append(i);document.getElementById("formats").before(l);
+  }
+  const original=pick;
+  window.pick=f=>{
+    if(f&&!f.edited&&/\.(png|jpe?g|webp)$/i.test(f.name))scan(f);else original(f);
+  };
+  async function scan(f){
+    const img=await createImageBitmap(f),k=Math.min(1,2000/Math.max(img.width,img.height));
+    const src=document.createElement("canvas");src.width=img.width*k;src.height=img.height*k;
+    const sg=src.getContext("2d");sg.fillStyle="#fff";sg.fillRect(0,0,src.width,src.height);sg.drawImage(img,0,0,src.width,src.height);
+    const box=document.createElement("div");
+    box.style.cssText="position:fixed;inset:0;z-index:20;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px";
+    box.innerHTML='<div>Drag the dots to crop</div><canvas style="max-width:100%;max-height:70%;touch-action:none"></canvas><label><input type="checkbox" style="position:static;opacity:1;width:auto;height:auto"> Black and white</label><label>Brightness <input type="range" min="50" max="150" value="100" style="position:static;opacity:1;width:160px;height:auto"></label><div><button class="turn" style="color:#fff">Rotate</button> <button style="color:#fff">Cancel</button> <button class="go" style="width:auto">Done</button></div>';
+    document.body.append(box);
+    const view=box.querySelector("canvas"),g=view.getContext("2d"),p=[];
+    let W,H;
+    const reset=()=>{W=view.width=src.width;H=view.height=src.height;p.splice(0,4,[0,0],[W-1,0],[W-1,H-1],[0,H-1])};
+    let held=null;
+    const draw=()=>{
+      g.drawImage(src,0,0);g.strokeStyle=g.fillStyle="#3ddc84";g.lineWidth=W/200;
+      g.beginPath();p.forEach(([x,y],n)=>n?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.stroke();
+      for(const [x,y] of p){g.beginPath();g.arc(x,y,W/40,0,7);g.fill()}
+    };
+    const at=e=>{const r=view.getBoundingClientRect();return [Math.max(0,Math.min(W-1,(e.clientX-r.left)*W/r.width)),Math.max(0,Math.min(H-1,(e.clientY-r.top)*H/r.height))]};
+    view.onpointerdown=e=>{const [x,y]=at(e),d=p.map(q=>Math.hypot(q[0]-x,q[1]-y));held=d.indexOf(Math.min(...d));view.setPointerCapture(e.pointerId)};
+    view.onpointermove=e=>{if(held!==null){p[held]=at(e);draw()}};
+    view.onpointerup=view.onpointercancel=()=>held=null;
+    const slide=box.querySelector("input[type=range]");
+    slide.oninput=()=>view.style.filter=`brightness(${slide.value}%)`;
+    reset();draw();
+    const [turn,cancel,done]=box.querySelectorAll("button");
+    turn.onclick=()=>{
+      const c=document.createElement("canvas");c.width=src.height;c.height=src.width;
+      const x=c.getContext("2d");x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(src,0,0);
+      src.width=c.width;src.height=c.height;src.getContext("2d").drawImage(c,0,0);
+      reset();draw();
+    };
+    cancel.onclick=()=>box.remove();
+    done.onclick=()=>{
+      const out=flatten(src,p,box.querySelector("input").checked,slide.value/100);
+      out.toBlob(b=>{box.remove();const n=new File([b],f.name.replace(/\.[^.]+$/,"")+".jpg",{type:"image/jpeg"});n.edited=true;pick(n)},"image/jpeg",.92);
+    };
+  }
+  function flatten(src,p,bw,light){
+    const len=(a,b)=>Math.hypot(p[a][0]-p[b][0],p[a][1]-p[b][1]);
+    const w=Math.max(1,Math.round(Math.max(len(0,1),len(3,2)))),h=Math.max(1,Math.round(Math.max(len(0,3),len(1,2))));
+    const [[x0,y0],[x1,y1],[x2,y2],[x3,y3]]=p;
+    const dx1=x1-x2,dx2=x3-x2,dx3=x0-x1+x2-x3,dy1=y1-y2,dy2=y3-y2,dy3=y0-y1+y2-y3;
+    const den=dx1*dy2-dx2*dy1||1,a13=(dx3*dy2-dx2*dy3)/den,a23=(dx1*dy3-dx3*dy1)/den;
+    const s=src.getContext("2d").getImageData(0,0,src.width,src.height).data;
+    const c=document.createElement("canvas");c.width=w;c.height=h;
+    const g=c.getContext("2d"),out=g.createImageData(w,h),d=out.data;
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+      const u=i/w,v=j/h,z=a13*u+a23*v+1;
+      const x=Math.round(((x1-x0+a13*x1)*u+(x3-x0+a23*x3)*v+x0)/z),y=Math.round(((y1-y0+a13*y1)*u+(y3-y0+a23*y3)*v+y0)/z);
+      const from=(Math.max(0,Math.min(src.height-1,y))*src.width+Math.max(0,Math.min(src.width-1,x)))*4,to=(j*w+i)*4;
+      let r=s[from],gr=s[from+1],b=s[from+2];
+      if(bw)r=gr=b=(.3*r+.59*gr+.11*b-128)*1.6+150;
+      d[to]=r*light;d[to+1]=gr*light;d[to+2]=b*light;d[to+3]=255;
+    }
+    g.putImageData(out,0,0);return c;
+  }
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+(()=>{
+const el=(tag,props={})=>Object.assign(document.createElement(tag),props);
+const box=el("section");box.style.marginTop="24px";$("status").after(box);
+const free="position:static;opacity:1;width:100%;height:auto;font:inherit;margin:6px 0;padding:8px";
+const range=el("input",{placeholder:"Pages to split, e.g. 1-3,5"});range.style.cssText=free;
+const done=(filename,data)=>{result={filename,data};$("save").hidden=false;say("Ready: "+filename);$("save").scrollIntoView({block:"nearest"})};
+const bytes=b=>new Blob([b],{type:"application/pdf"});
+const pages=[];
+const bitmap=async(f,max=2000)=>{const i=await createImageBitmap(f),k=Math.min(1,max/Math.max(i.width,i.height)),[c,x]=canvas(i.width*k,i.height*k);x.drawImage(i,0,0,c.width,c.height);return c};
+async function render(f,scale,each){
+  const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+  for(let n=1;n<=pdf.numPages;n++){
+    say(`Page ${n} of ${pdf.numPages}`);
+    const p=await pdf.getPage(n),v=p.getViewport({scale}),[c,x]=canvas(v.width,v.height);
+    await p.render({canvasContext:x,viewport:v}).promise;
+    await each(c,p.getViewport({scale:1}),n);
+  }
+}
+function addPage(pdf,c,w,h,q,first){
+  const o=w>h?"l":"p";
+  if(!pdf)pdf=new jspdf.jsPDF({unit:"pt",format:[w,h],orientation:o});else if(!first)pdf.addPage([w,h],o);
+  pdf.addImage(c.toDataURL("image/jpeg",q),"JPEG",0,0,w,h);return pdf;
+}
+function ask(accept,multiple,run){
+  const i=el("input",{type:"file",accept,multiple});
+  i.onchange=async()=>{$("save").hidden=true;say("Working");try{await run([...i.files])}catch(e){say("Couldn’t do that. "+e.message)}};
+  i.click();
+}
+const tools=[];
+const tool=(names,fn)=>{const b=el("button",{textContent:names[0],className:"go",onclick:fn});tools.push([b,names]);box.append(b)};
+
+tool(["Merge PDFs","Fusionner des PDF","دمج ملفات PDF"],()=>ask(".pdf",true,async fs=>{
+  const out=await PDFLib.PDFDocument.create();
+  for(const f of fs){const d=await PDFLib.PDFDocument.load(await f.arrayBuffer());(await out.copyPages(d,d.getPageIndices())).forEach(p=>out.addPage(p))}
+  done("merged.pdf",bytes(await out.save()));
+}));
+box.append(range);
+tool(["Split PDF","Diviser un PDF","تقسيم PDF"],()=>ask(".pdf",false,async([f])=>{
+  const d=await PDFLib.PDFDocument.load(await f.arrayBuffer()),want=[];
+  for(const part of range.value.split(",")){
+    const [a,b=a]=part.split("-").map(Number);
+    if(!(a>=1&&b>=a&&b<=d.getPageCount()))throw Error(`Type pages between 1 and ${d.getPageCount()}, like 1-3,5.`);
+    for(let n=a;n<=b;n++)want.push(n-1);
+  }
+  const out=await PDFLib.PDFDocument.create();(await out.copyPages(d,want)).forEach(p=>out.addPage(p));
+  done("split.pdf",bytes(await out.save()));
+}));
+tool(["Add current photo as a page","Ajouter la photo comme page","أضف الصورة الحالية كصفحة"],()=>{
+  if(!file||!/\.(png|jpe?g|webp)$/i.test(file.name))return say("Scan or select a photo first.");
+  pages.push(file);say(`${pages.length} page(s) added. Scan the next one or make the PDF.`);
+});
+tool(["Make PDF from added pages","Créer le PDF des pages","إنشاء PDF من الصفحات"],async()=>{
+  if(!pages.length)return say("Add at least one page first.");
+  let pdf;for(const f of pages){const c=await bitmap(f);pdf=addPage(pdf,c,c.width*.5,c.height*.5,.9)}
+  done("pages.pdf",pdf.output("blob"));pages.length=0;
+});
+tool(["Convert many photos to JPG","Convertir plusieurs photos en JPG","تحويل عدة صور إلى JPG"],()=>ask("image/*",true,async fs=>{
+  const zip=new JSZip();let n=0;
+  for(const f of fs)zip.file(`${++n}-${f.name.replace(/\.[^.]+$/,"")}.jpg`,await blobOf(await bitmap(f,4000),"jpg"));
+  done("photos.zip",await zip.generateAsync({type:"blob"}));
+}));
+tool(["Compress PDF or photo","Compresser un PDF ou une photo","ضغط PDF أو صورة"],()=>ask(".pdf,image/*",false,async([f])=>{
+  let out,name;
+  if(/\.pdf$/i.test(f.name)){
+    let pdf;await render(f,1.3,(c,v,n)=>{pdf=addPage(pdf,c,v.width,v.height,.55,n===1)});
+    out=pdf.output("blob");name="small.pdf";
+  }else{
+    const c=await bitmap(f,1600);out=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.65));name="small.jpg";
+  }
+  if(out.size>=f.size)return say("This file is already small. Compressing wouldn’t help.");
+  done(name,out);say(`${Math.round(f.size/1024)} KB → ${Math.round(out.size/1024)} KB`);
+}));
+const text=el("textarea",{rows:6,hidden:true,dir:"auto"});text.style.cssText="width:100%;font:inherit;margin-top:8px";
+tool(["Get text from photo or PDF (OCR)","Extraire le texte (OCR)","استخراج النص من صورة أو PDF"],()=>ask(".pdf,image/*",false,async([f])=>{
+  say("Loading text reader (first time is slow)");
+  const worker=await Tesseract.createWorker("eng+fra+ara");let all="";
+  const read=async c=>{all+=(await worker.recognize(c)).data.text+"\n"};
+  try{if(/\.pdf$/i.test(f.name))await render(f,2,read);else await read(await bitmap(f,2500))}finally{await worker.terminate()}
+  text.value=all;text.hidden=false;done("text.txt",new Blob(["\ufeff"+all],{type:"text/plain"}));
+}));
+box.append(text);
+const pad=el("canvas",{width:600,height:200});pad.style.cssText="width:100%;background:#fff;border:2px solid var(--act);border-radius:10px;touch-action:none;margin-top:16px";
+const g=pad.getContext("2d");g.lineWidth=4;g.lineCap="round";g.strokeStyle="#10142b";
+let drawing=false,signed=false;
+const at=e=>{const r=pad.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*200/r.height]};
+pad.onpointerdown=e=>{drawing=true;g.beginPath();g.moveTo(...at(e))};
+pad.onpointermove=e=>{if(drawing){g.lineTo(...at(e));g.stroke();signed=true}};
+pad.onpointerup=pad.onpointercancel=()=>drawing=false;
+box.append(pad);
+tool(["Clear signature","Effacer la signature","مسح التوقيع"],()=>{g.clearRect(0,0,600,200);signed=false});
+tool(["Sign a PDF (last page)","Signer un PDF (dernière page)","توقيع PDF (الصفحة الأخيرة)"],()=>{
+  if(!signed)return say("Draw your signature in the white box first.");
+  ask(".pdf",false,async([f])=>{
+    const d=await PDFLib.PDFDocument.load(await f.arrayBuffer()),png=await d.embedPng(pad.toDataURL()),p=d.getPages().pop(),b=p.getCropBox(),w=b.width*.3;
+    p.drawImage(png,{x:b.x+b.width-w-30,y:b.y+30,width:w,height:w/3});
+    done("signed.pdf",bytes(await d.save()));
+  });
+});
+
+const main=[["h1","Convert files, both ways","Convertissez vos fichiers","حوّل ملفاتك في الاتجاهين"],["main>p","PDF, Word (.docx), PNG, JPG and WEBP. Your file is converted on your device.","PDF, Word, PNG, JPG et WEBP. La conversion se fait sur votre appareil.","PDF وWord وPNG وJPG وWEBP. يتم التحويل على جهازك."],["#name","Choose a file or drop it here","Choisissez un fichier","اختر ملفًا"],["#go","Convert","Convertir","تحويل"],["#save","Save file","Enregistrer","حفظ الملف"]];
+const lang=el("select");lang.style.cssText="font:inherit;padding:8px;margin-right:8px";
+["English","Français","العربية"].forEach((t,i)=>lang.append(new Option(t,i)));
+lang.onchange=()=>{
+  const i=+lang.value;document.documentElement.dir=i===2?"rtl":"ltr";
+  for(const [q,...t] of main){const n=document.querySelector(q);if(n)n.textContent=t[i]}
+  for(const [b,t] of tools)b.textContent=t[i];
+};
+const theme=el("button",{textContent:"🌓",onclick:()=>{
+  const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
+  r.dataset.theme=dark?"light":"dark";
+}});
+const main_=document.querySelector("main");
+const bar=el("div");bar.style.cssText="display:flex;justify-content:flex-end;margin-bottom:12px";
+const names=["More tools","Plus d’outils","أدوات أخرى"],back=["Back","Retour","رجوع"];
+const more=el("button",{textContent:names[0]});
+bar.append(more);main_.prepend(bar);
+box.prepend(lang,theme);box.hidden=true;box.after($("save"),$("status"));
+document.head.append(el("style",{textContent:".off{display:none!important}"}));
+const label=()=>more.textContent=(box.hidden?names:back)[+lang.value];
+more.onclick=()=>{
+  box.hidden=!box.hidden;
+  for(const n of main_.children){if(n===box)break;if(n!==bar)n.classList.toggle("off",!box.hidden)}
+  $("save").hidden=true;say("");label();
+};
+lang.addEventListener("change",label);
+})();
 </script>
 </body>
 </html>
