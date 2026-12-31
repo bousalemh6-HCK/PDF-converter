@@ -19,6 +19,6 @@
     "appId": "com.techhoussampc.converter",
     "productName": "FileConverter",
     "files": ["main.js", "index.html"],
-    "win": { "target": "portable" }
+    "win": { "target": "portable", "icon": "icon.png" }
   }
 }
