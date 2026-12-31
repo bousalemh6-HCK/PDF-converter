@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>File converter</title>
+<meta name="claude:search" content="A file converter that turns PDF into PNG, JPG or Word, and images or Word files back into PDF. Pick a file, choose a format and save the result. Also known as a PDF converter.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#eef1fb;--card:#fff;--ink:#17204a;--mute:#5a6287;--act:#2b47d9;--on:#fff;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10142b;--card:#1a2042;--ink:#eef0ff;--mute:#a9b0d8;--act:#93a5ff;--on:#10142b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10142b;--card:#1a2042;--ink:#eef0ff;--mute:#a9b0d8;--act:#93a5ff;--on:#10142b}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:32px 16px}h1{font-size:2.4rem;line-height:1.05;margin:0 0 8px;font-weight:800}p{color:var(--mute);margin:0 0 20px}
+#drop{display:block;background:var(--card);border:2px dashed var(--act);border-radius:18px;padding:40px 16px;text-align:center;cursor:pointer;overflow-wrap:anywhere}
+#drop:focus-within{outline:3px solid var(--act)}input{position:absolute;opacity:0;width:1px;height:1px}
+#formats{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+button{font:inherit;border:2px solid var(--act);border-radius:10px;padding:10px 18px;background:none;color:var(--ink);cursor:pointer}
+button[aria-pressed="true"],.go{background:var(--act);color:var(--on)}.go{width:100%;margin-top:8px}button:disabled{opacity:.5}
+#status{margin-top:16px;color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+<h1>Convert files, both ways</h1>
+<p>PDF, Word (.docx), PNG, JPG and WEBP. Your file is converted on your device.</p>
+<label id="drop"><span id="name">Choose a file or drop it here</span><input id="file" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg,.webp"></label>
+<div id="formats"></div>
+<button class="go" id="go" disabled>Convert</button>
+<button class="go" id="save" hidden>Save file</button>
+<div id="status" role="status"></div>
+<footer style="margin-top:40px;text-align:center"><a href="https://www.youtube.com/@techHoussampc" target="_blank" rel="noopener noreferrer" style="color:var(--act);font-weight:800">YouTube: @techHoussampc</a></footer>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let file,target,result;
+const ready=Promise.resolve();
+const say=t=>$("status").textContent=t;
+const ext=f=>f.name.split(".").pop().toLowerCase().replace("jpeg","jpg");
+
+function pick(f){
+  if(!f)return;
+  const e=ext(f);
+  const list={pdf:["png","jpg","docx"],docx:["pdf"],png:["pdf","jpg","webp","docx"],jpg:["pdf","png","webp","docx"],webp:["pdf","png","jpg","docx"]}[e];
+  $("formats").textContent="";$("save").hidden=true;$("go").disabled=!list;
+  if(!list){say("This type isn’t supported. Use PDF, DOCX, PNG, JPG or WEBP.");return}
+  file=f;$("name").textContent=f.name;say("");
+  list.forEach((t,i)=>{
+    const b=document.createElement("button");b.textContent="To "+(t==="docx"?"Word":t.toUpperCase());
+    b.onclick=()=>{target=t;$("save").hidden=true;[...$("formats").children].forEach(x=>x.setAttribute("aria-pressed",x===b))};
+    $("formats").append(b);if(!i)b.click();
+  });
+}
+$("file").onchange=e=>pick(e.target.files[0]);
+addEventListener("dragover",e=>e.preventDefault());
+addEventListener("drop",e=>{e.preventDefault();pick(e.dataTransfer.files[0])});
+
+const blobOf=(c,t)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error("Image too large")),t==="jpg"?"image/jpeg":"image/"+t,.92));
+function canvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,w,h);return [c,x]}
+
+async function convert(){
+  const e=ext(file),buf=await file.arrayBuffer(),base=file.name.replace(/\.[^.]+$/,"");
+  const out=(data,x=target)=>({filename:base+"."+x,data});
+  if(e==="pdf"){
+    const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+    if(target==="docx"){
+      const paras=[];let found=false;
+      for(let n=1;n<=pdf.numPages;n++){
+        say(`Reading page ${n} of ${pdf.numPages}`);
+        const {items}=await (await pdf.getPage(n)).getTextContent();
+        let line="",rtl=false,first=true;
+        const flush=()=>{paras.push(new docx.Paragraph({bidirectional:rtl,pageBreakBefore:first&&n>1,children:[new docx.TextRun({text:line,rightToLeft:rtl})]}));line="";rtl=false;first=false};
+        for(const i of items){line+=i.str;if(i.dir==="rtl")rtl=true;if(i.str.trim())found=true;if(i.hasEOL)flush()}
+        if(line||first)flush();
+      }
+      if(!found)throw Error("This PDF has no selectable text (it’s probably a scan). Convert it to JPG or PNG instead.");
+      return out(await docx.Packer.toBlob(new docx.Document({sections:[{children:paras}]})));
+    }
+    const zip=new JSZip();let one;
+    for(let n=1;n<=pdf.numPages;n++){
+      say(`Converting page ${n} of ${pdf.numPages}`);
+      const page=await pdf.getPage(n),v=page.getViewport({scale:2}),[c,x]=canvas(v.width,v.height);
+      await page.render({canvasContext:x,viewport:v}).promise;
+      one=await blobOf(c,target);zip.file(`${base}-page-${n}.${target}`,one);
+    }
+    return pdf.numPages===1?out(one):out(await zip.generateAsync({type:"blob"}),"zip");
+  }
+  const {jsPDF}=jspdf;
+  if(e==="docx"){
+    const box=document.createElement("div");
+    box.style.cssText="position:absolute;left:-9999px;top:0;width:700px;padding:0 10px;background:#fff;color:#000;font:14px/1.6 Arial";
+    box.dir="auto";
+    const html=(await mammoth.convertToHtml({arrayBuffer:buf})).value;
+    const doc=new DOMParser().parseFromString(html,"text/html");
+    doc.querySelectorAll("a").forEach(a=>a.removeAttribute("href"));
+    doc.querySelectorAll("p,li,h1,h2,h3,td").forEach(n=>n.dir="auto");
+    doc.querySelectorAll("table,td,th").forEach(n=>n.style.cssText="border:1px solid #999;border-collapse:collapse;padding:4px");
+    doc.querySelectorAll("img").forEach(n=>n.style.maxWidth="100%");
+    box.append(...doc.body.childNodes);document.body.append(box);
+    try{
+      const full=await html2canvas(box,{scale:2}),h=Math.floor(full.width*277/190),pdf=new jsPDF();
+      for(let y=0;y<full.height;y+=h){
+        const [c,x]=canvas(full.width,h);x.drawImage(full,0,-y);
+        if(y)pdf.addPage();pdf.addImage(c.toDataURL("image/jpeg",.92),"JPEG",10,10,190,277);
+      }
+      return out(pdf.output("blob"));
+    }finally{box.remove()}
+  }
+  const img=await createImageBitmap(file),[c,x]=canvas(img.width,img.height);x.drawImage(img,0,0);
+  if(target==="pdf"){
+    const w=img.width*.75,h=img.height*.75,pdf=new jsPDF({unit:"pt",format:[w,h],orientation:w>h?"l":"p"});
+    pdf.addImage(c.toDataURL("image/jpeg",.95),"JPEG",0,0,w,h);return out(pdf.output("blob"));
+  }
+  if(target==="docx"){
+    const k=Math.min(1,600/img.width,850/img.height);
+    const run=new docx.ImageRun({data:await (await blobOf(c,"png")).arrayBuffer(),transformation:{width:img.width*k,height:img.height*k}});
+    return out(await docx.Packer.toBlob(new docx.Document({sections:[{children:[new docx.Paragraph({children:[run]})]}]})));
+  }
+  return out(await blobOf(c,target));
+}
+
+$("go").onclick=async()=>{
+  $("go").disabled=true;$("save").hidden=true;say("Converting");
+  try{result=await convert();await ready;$("save").hidden=false;say("Converted: "+result.filename)}
+  catch(err){say("Couldn’t convert. "+err.message)}
+  $("go").disabled=false;
+};
+$("save").onclick=async()=>{
+  if(window.Capacitor?.isNativePlatform()){
+    try{
+      const {Filesystem,Share}=Capacitor.Plugins;
+      const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(",")[1]);r.onerror=()=>no(r.error);r.readAsDataURL(result.data)});
+      const {uri}=await Filesystem.writeFile({path:result.filename,data,directory:"CACHE"});
+      await Share.share({files:[uri]});
+    }catch(err){say("Not saved: "+err.message)}
+    return;
+  }
+  const a=document.createElement("a");a.href=URL.createObjectURL(result.data);a.download=result.filename;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+};
+</script>
+</body>
+</html>
