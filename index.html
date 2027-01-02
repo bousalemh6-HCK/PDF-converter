@@ -30,7 +30,7 @@ button[aria-pressed="true"],.go{background:var(--act);color:var(--on)}.go{width:
 <button class="go" id="save" hidden>Save file</button>
 <div id="status" role="status"></div>
 <p style="text-align:center;margin-top:32px"><a href="https://www.paypal.com/ncp/payment/BYQGRUJW7G8Y2" target="_blank" rel="noopener noreferrer" style="color:var(--act);font-weight:800">Enjoying the app? Support my work ❤️</a></p>
-<footer style="margin-top:12px;text-align:center"><a href="https://www.youtube.com/channel/UCsE5nXT1nElmRStqQFHiZUA" target="_blank" rel="noopener noreferrer" style="color:var(--act);font-weight:800">YouTube: @techHoussampc</a><br><a href="https://bousalemh6-hck.github.io/PDF-converter/privacy.html" target="_blank" rel="noopener noreferrer" style="color:var(--mute)">Privacy policy</a></footer>
+<footer style="margin-top:12px;text-align:center"><a href="https://www.youtube.com/channel/UCsE5nXT1nElmRStqQFHiZUA" target="_blank" rel="noopener noreferrer" style="color:var(--act);font-weight:800">YouTube: @techHoussampc</a></footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
@@ -361,29 +361,6 @@ lang.addEventListener("change",label);
     document.querySelector("main").inert=true;
     document.body.append(g);
   }).catch(()=>{});
-})();
-</script>
-<script>
-(async()=>{
-  if(!window.Capacitor?.isNativePlatform())return;
-  const TESTING=true;
-  try{
-    const {AdMob}=Capacitor.Plugins;
-    await AdMob.initialize();
-    const consent=async()=>{
-      const c=await AdMob.requestConsentInfo();
-      if(c.isConsentFormAvailable&&c.status==="REQUIRED")await AdMob.showConsentForm();
-      return c;
-    };
-    const info=await consent();
-    if(info.status!=="NOT_REQUIRED"){
-      const b=document.createElement("button");b.textContent="Ad choices";b.style.cssText="display:block;margin:12px auto";
-      b.onclick=async()=>{try{await AdMob.resetConsentInfo();await consent()}catch(e){console.log(e)}};
-      document.querySelector("main").append(b);
-    }
-    await AdMob.showBanner({adId:"ca-app-pub-7184061377656799/1822227710",adSize:"ADAPTIVE_BANNER",position:"BOTTOM_CENTER",margin:0,isTesting:TESTING});
-    document.body.style.paddingBottom="70px";
-  }catch(e){console.log("Ad not shown",e)}
 })();
 </script>
 </body>
