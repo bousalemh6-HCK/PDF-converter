@@ -23,8 +23,11 @@ jobs:
       - run: mkdir www && cp index.html www/
       - run: npx cap init FileConverter com.techhoussampc.converter --web-dir www
       - run: npx cap add android
+      - run: |
+          sed -i 's#</application>#<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-7184061377656799~8383912422"/></application>#' android/app/src/main/AndroidManifest.xml
       - run: mkdir assets && cp icon.png assets/logo.png
       - run: npx --yes @capacitor/assets@3.0.5 generate --android
       - run: cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with: { name: android-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
+
