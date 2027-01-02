@@ -349,5 +349,19 @@ more.onclick=()=>{
 lang.addEventListener("change",label);
 })();
 </script>
+<script>
+(()=>{
+  const VERSION=1;
+  fetch("https://raw.githubusercontent.com/bousalemh6-HCK/PDF-converter/main/version.json?t="+Date.now(),{cache:"no-store"})
+  .then(r=>r.json()).then(v=>{
+    if(!(Number(v.minimum)>VERSION))return;
+    const g=document.createElement("div");g.id="update-gate";
+    g.style.cssText="position:fixed;inset:0;z-index:99;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center";
+    g.innerHTML='<h1>Update required</h1><p>Please install the latest version to keep using the app.</p><a href="https://github.com/bousalemh6-HCK/PDF-converter/releases/latest" target="_blank" rel="noopener noreferrer" style="background:var(--act);color:var(--on);padding:12px 24px;border-radius:10px;font-weight:800">Download the update</a>';
+    document.querySelector("main").inert=true;
+    document.body.append(g);
+  }).catch(()=>{});
+})();
+</script>
 </body>
 </html>
