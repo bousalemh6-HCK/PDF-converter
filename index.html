@@ -363,5 +363,17 @@ lang.addEventListener("change",label);
   }).catch(()=>{});
 })();
 </script>
+<script>
+(async()=>{
+  if(!window.Capacitor?.isNativePlatform())return;
+  const TESTING=true;
+  try{
+    const {AdMob}=Capacitor.Plugins;
+    await AdMob.initialize();
+    await AdMob.showBanner({adId:"ca-app-pub-7184061377656799/1822227710",adSize:"ADAPTIVE_BANNER",position:"BOTTOM_CENTER",margin:0,isTesting:TESTING});
+    document.body.style.paddingBottom="70px";
+  }catch(e){console.log("Ad not shown",e)}
+})();
+</script>
 </body>
 </html>
